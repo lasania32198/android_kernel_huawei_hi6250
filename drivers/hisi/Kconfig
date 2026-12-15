@@ -81,6 +81,10 @@ source "drivers/hisi/bl31_hibernate/Kconfig"
 source "drivers/hisi/hi1103_eeprom/Kconfig"
 source "drivers/hisi/dpm/Kconfig"
 source "drivers/hisi/thee/Kconfig"
+source "drivers/hisi/hi64xx/Kconfig"
+source "drivers/hisi/hi64xx_dsp/Kconfig"
+source "drivers/hisi/axi/Kconfig"
+source "drivers/hisi/hisi_dummy_ko/Kconfig"
 
 endif #HISILICON_PLATFORM
 

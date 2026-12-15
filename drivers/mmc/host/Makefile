@@ -108,6 +108,7 @@ ifeq ($(CONFIG_CB710_DEBUG),y)
 endif
 
 obj-$(CONFIG_EMMC_FAULT_INJECT) += emmc_fault_inject.o
+obj-$(CONFIG_MMC_HISI_TRACE)    += mmc_trace.o
 
 obj-$(CONFIG_MMC_SDHCI_XENON)	+= sdhci-xenon-driver.o
 sdhci-xenon-driver-y		+= sdhci-xenon.o sdhci-xenon-phy.o

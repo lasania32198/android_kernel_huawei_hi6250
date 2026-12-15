@@ -286,5 +286,6 @@ source "drivers/task_mem_stat/Kconfig"
 source "drivers/swapfile/Kconfig"
 
 
-source "drivers/emcom/Kconfig"
+# hi6250 uses drivers/huawei_platform/emcom (see drivers/huawei_platform/Kconfig)
+#source "drivers/emcom/Kconfig"
 endmenu

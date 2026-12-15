@@ -512,7 +512,7 @@ int do_cfg_smmuv3_tbuclose(hjpeg_hw_ctl_t *hw_ctl)
 	return SMMUV3_SUCCESS;
 }
 
-static do_cfg_smmuv3_ippcomm(hjpeg_hw_ctl_t *hw_ctl)
+static int do_cfg_smmuv3_ippcomm(hjpeg_hw_ctl_t *hw_ctl)
 {
 	int ret;
 	cam_info("%s enter", __FUNCTION__);

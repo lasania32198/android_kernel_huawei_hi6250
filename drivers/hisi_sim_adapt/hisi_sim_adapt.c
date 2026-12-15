@@ -888,7 +888,7 @@ static int sim_extral_modem_power_on(const extral_modem_pmu_cfg *extral_modem_pm
 	return ret;
 }
 
-static pmu_power_on_extral_ldo_vcc(const struct hw_sim_hardware_info *info, s32 vol)
+static int pmu_power_on_extral_ldo_vcc(const struct hw_sim_hardware_info *info, s32 vol)
 {
 	int ret;
 	int gpio_output_value;

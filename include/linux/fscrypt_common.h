@@ -19,6 +19,12 @@
 #include <crypto/skcipher.h>
 #include <crypto/aead.h>
 #include <uapi/linux/fs.h>
+#include <uapi/linux/fscrypt.h>
+
+/* The uapi header keeps the old FS_* names for userspace only. */
+#ifndef FS_KEY_DESCRIPTOR_SIZE
+#define FS_KEY_DESCRIPTOR_SIZE FSCRYPT_KEY_DESCRIPTOR_SIZE
+#endif
 
 #define FS_CRYPTO_BLOCK_SIZE		16
 

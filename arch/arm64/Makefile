@@ -189,6 +189,8 @@ PHONY += dtbs dtbs_install
 
 dtbs: prepare scripts
 	$(Q)$(MAKE) $(build)=$(boot)/dts
+	$(Q)$(MAKE) $(build)=$(boot)/dts/auto-generate/config dtbs
+	$(Q)$(MAKE) $(build)=$(boot)/dts/auto-generate/overlay dtbs
 
 dtbs_install:
 	$(Q)$(MAKE) $(dtbinst)=$(boot)/dts

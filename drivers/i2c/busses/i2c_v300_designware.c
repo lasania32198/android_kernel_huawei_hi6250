@@ -1107,7 +1107,7 @@ static int hs_dw_i2c_init_clk_rate(struct device *dev, struct dw_i2c_dev *d)
 	return 0;
 }
 
-static hs_dw_i2c_init_adapter(struct i2c_adapter *adap,
+static int hs_dw_i2c_init_adapter(struct i2c_adapter *adap,
 	struct platform_device *pdev, struct dw_i2c_dev *d)
 {
 	int ret;
