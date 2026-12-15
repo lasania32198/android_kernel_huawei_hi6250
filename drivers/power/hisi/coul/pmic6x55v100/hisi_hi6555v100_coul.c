@@ -554,7 +554,7 @@ int hi6555v100_coul_get_battery_current_ua(void)
  Output:        NULL
  Return:        battery voltage in uv
 ********************************************************/
-int hi6555v100_coul_get_battery_vol_uv_from_fifo(unsigned int fifo_order)
+int hi6555v100_coul_get_battery_vol_uv_from_fifo(short fifo_order)
 {
 	short regval = 0;
 
@@ -573,7 +573,7 @@ int hi6555v100_coul_get_battery_vol_uv_from_fifo(unsigned int fifo_order)
   Output:        NULL
   Return:        battery current in ua
 ********************************************************/
-int hi6555v100_coul_get_battery_cur_ua_from_fifo(unsigned int fifo_order)
+int hi6555v100_coul_get_battery_cur_ua_from_fifo(short fifo_order)
 {
 	short regval = 0;
 
@@ -1215,7 +1215,7 @@ ssize_t hi6555v100_coul_set_reg_sel(struct device *dev,
 	int status = count;
 
 	g_reg_addr = 0;
-	if (strict_strtol(buf, 0, &g_reg_addr) < 0)
+	if (kstrtol(buf, 0, &g_reg_addr) < 0)
 		return -EINVAL;
 	return status;
 }
@@ -1226,7 +1226,7 @@ ssize_t hi6555v100_coul_set_reg_value(struct device *dev,
 	long val = 0;
 	size_t status = count;
 
-	if (strict_strtol(buf, 0, &val) < 0)
+	if (kstrtol(buf, 0, &val) < 0)
 		return -EINVAL;
 #ifdef CONFIG_HISI_DEBUG_FS
 	HI6555V100_REG_WRITE(g_reg_addr, (char)val);

@@ -249,9 +249,19 @@ These need 4.9 core changes that are not in the 4.14 base yet:
 - `MPTCP`: needs the 4.9 MPTCP fields and TCP core hooks.
 - `HUAWEI_EMCOM`, `HUAWEI_XENGINE`, `HUAWEI_NWEVAL`, `TCP_ARGO`:
   need more 4.9 `struct sock` fields and TCP hooks.
-- Still missing platform drivers: `HISI_PARTITION_HI6250`,
-  `HISI_HI6250_CLK`, `REGULATOR_HI6250`, `HISI_COUL_HI6555V100`,
-  `SND_SOC_HI6402` machine driver.
+- Enabled `COUL_PMIC6X55V100` (the 4.14 name for the 4.9
+  `HISI_COUL_HI6555V100` driver) in `hi6250_defconfig`; fixed its
+  build (added missing `PMIC_OTP2_*` macros to the kirin970
+  `pmic_interface.h`, `strict_strtol` -> `kstrtol`, fifo parameter
+  types).
+- Still missing platform drivers: `HISI_PARTITION_HI6250`
+  (needs PART_* macro adaptation and a ufs table), `HISI_HI6250_CLK`
+  (needs the hi6250 clk platform / `clk-hi3xxx.c` port),
+  `REGULATOR_HI6250` (ported `hisi_kirin950_regulator.c`; added
+  `soc_usb3otg_bc_interface.h` and `soc_asp_cfg_interface.h` to the
+  kirin970 platform dir; adapted `hisi_freq_autodown_clk_set` to
+  `freq_autodown_clk_set`; enabled in hi6250_defconfig),
+  `SND_SOC_HI6402` machine driver (needs the hi6402 sound stack).
 
 ### Verified
 

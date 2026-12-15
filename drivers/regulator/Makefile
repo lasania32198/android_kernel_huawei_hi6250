@@ -126,5 +126,6 @@ obj-$(CONFIG_HISI_SMARTPA_REGULATOR) += hisi_smartpa_regulator.o
 obj-$(CONFIG_HISI_REGULATOR_SPMI) += hisi_regulator_spmi.o
 obj-$(CONFIG_HISI_SUB_REGULATOR_SPMI) += hisi_sub_regulator_spmi.o
 obj-$(CONFIG_DRV_HISI_IP_REGULATOR) += ip_regulator.o
+obj-$(CONFIG_REGULATOR_HI6250) += hisi_kirin950_regulator.o
 obj-$(CONFIG_HISI_REGULATOR_DEBUG) += regulator_debug.o
 ccflags-$(CONFIG_REGULATOR_DEBUG) += -DDEBUG

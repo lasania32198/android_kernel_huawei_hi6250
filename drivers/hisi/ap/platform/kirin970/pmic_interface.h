@@ -13024,3 +13024,9 @@ typedef union
     #endif
 #endif
 #endif
+
+/* OTP2 macros needed by hi6555v100 coul */
+#define PMIC_OTP2_0_ADDR(base) ((base) + (0x180))
+#define PMIC_OTP2_1_ADDR(base) ((base) + (0x181))
+#define PMIC_OTP2_2_ADDR(base) ((base) + (0x182))
+#define PMIC_OTP2_3_ADDR(base) ((base) + (0x183))
