@@ -68,7 +68,7 @@ struct hi64xx_hifi_img_dl_priv {
 
 struct hi64xx_hifi_img_dl_priv *dl_data = NULL;
 
-extern int slimbus_bus_configure(slimbus_bus_config_type_t type);
+extern int slimbus_bus_configure(enum slimbus_bus_type type);
 
 static int hi64xx_soc_dma_stop(int ch)
 {
@@ -178,7 +178,7 @@ static void hi64xx_img_page_dl(uint32_t des_addr, uint32_t src_addr, uint32_t si
 
 	usleep_range(1000, 1050);
 
-	ret = slimbus_track_activate(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
+	ret = slimbus_activate_track(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
 	if (ret)
 		HI64XX_DSP_WARNING("image load activate ret %d\n", ret);
 
@@ -194,7 +194,7 @@ static void hi64xx_img_page_dl(uint32_t des_addr, uint32_t src_addr, uint32_t si
 
 			/* transfer timeout stop dma */
 			if (0 != hi64xx_codec_dma_stop(DMA_IMG_DL_CH)) {
-				ret = slimbus_track_deactivate(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
+				ret = slimbus_deactivate_track(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
 				if (ret)
 					HI64XX_DSP_WARNING("page dl return ret %d\n", ret);
 				hi64xx_hifi_reg_clr_bit(dl_data->dl_config.dspif_clk_en_addr,2);
@@ -202,7 +202,7 @@ static void hi64xx_img_page_dl(uint32_t des_addr, uint32_t src_addr, uint32_t si
 				return;
 			}
 			if(0 != hi64xx_soc_dma_stop(DMA_IMG_DL_CH)) {
-				ret = slimbus_track_deactivate(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
+				ret = slimbus_deactivate_track(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
 				if (ret)
 					HI64XX_DSP_WARNING("page dl return ret %d\n", ret);
 				hi64xx_hifi_reg_clr_bit(dl_data->dl_config.dspif_clk_en_addr,2);
@@ -214,7 +214,7 @@ static void hi64xx_img_page_dl(uint32_t des_addr, uint32_t src_addr, uint32_t si
 	} while ((readl(ASP_DMAC_CX_CONFIG(DMA_IMG_DL_CH)) & 0x1)
 			||(hi64xx_hifi_read_reg(HI64xx_CX_CONFIG(DMA_IMG_DL_CH)) & 0x1));
 
-	ret = slimbus_track_deactivate(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
+	ret = slimbus_deactivate_track(SLIMBUS_DEVICE_HI6403, SLIMBUS_TRACK_IMAGE_LOAD, NULL);
 	hi64xx_hifi_reg_clr_bit(dl_data->dl_config.dspif_clk_en_addr,2);
 
 	if (ret)

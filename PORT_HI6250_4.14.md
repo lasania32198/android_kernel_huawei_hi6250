@@ -243,8 +243,6 @@ files, or to add `ccflags-y` to the few Makefiles that need C99.
 
 These need 4.9 core changes that are not in the 4.14 base yet:
 
-- `HI6402_CODEC`, `HI6402_HIFI_MISC`: the 4.9 code uses the old
-  `usb_analog_hs` API and `sound/soc/codecs/hisi/hs_auto_calib`.
 - `HUAWEI_UID_IO_STATS`: needs 4.14 scheduler/profiling changes.
 - `MPTCP`: needs the 4.9 MPTCP fields and TCP core hooks.
 - `HUAWEI_EMCOM`, `HUAWEI_XENGINE`, `HUAWEI_NWEVAL`, `TCP_ARGO`:
@@ -260,8 +258,30 @@ These need 4.9 core changes that are not in the 4.14 base yet:
   `REGULATOR_HI6250` (ported `hisi_kirin950_regulator.c`; added
   `soc_usb3otg_bc_interface.h` and `soc_asp_cfg_interface.h` to the
   kirin970 platform dir; adapted `hisi_freq_autodown_clk_set` to
-  `freq_autodown_clk_set`; enabled in hi6250_defconfig),
-  `SND_SOC_HI6402` machine driver (needs the hi6402 sound stack).
+  `freq_autodown_clk_set`; enabled in hi6250_defconfig).
+
+### Ported and enabled: SND_SOC_HI6402 sound stack
+
+- Ported `sound/soc/codecs/hisi/hi6402.c` + `hi6402_debug.h` and the
+  `hi6250_hi6402.c` machine driver from 4.9.
+- Wired `SND_SOC_HI6402`, `SND_HI6250_HI6402` and their Makefiles.
+- Adapted `hi6402.c` to the 4.14 slimbus API (`slimbus_activate_track`,
+  `slimbus_deactivate_track`, `struct slimbus_track_param`) and the
+  component-based `hicodec_debug_*` API. Added dedicated
+  `SLIMBUS_DEVICE_HI6402` and `SLIMBUS_DEVICE_HI6403` entries to
+  `enum slimbus_device`.
+- Enabled `HI6402_CODEC` and `HI6402_HIFI_MISC`; adapted
+  `hi64xx_mbhc.c` to the 4.14 `ana_hs_common` enum and `startup_fsm`.
+- Disabled `DA_COMBINE_V3_CODEC`, `SND_SOC_DA_COMBINE_V3`,
+  `SND_DA_COMBINE_MACHINE` and `CODEC_DSP_MISC` in `hi6250_defconfig`
+  (they define the same symbols as the hi6402 stack).
+- Removed the 4.9 soundtrigger init/close calls and disabled
+  `CONFIG_SOUND_TRIGGER` (4.14 soundtrigger is da_combine only).
+  Guarded the remaining soundtrigger calls in `hi64xx_vad.c` and
+  `hifi_dsp/dsp_msg.c` with `CONFIG_SOUND_TRIGGER`.
+- Pointed the hi64xx_dsp RDR calls at the 4.14 `platform_audio`
+  helpers (`parse_dsp_trace`, `parse_dsp_cpuview`,
+  `rdr_codec_dsp_watchdog_process`).
 
 ### Verified
 

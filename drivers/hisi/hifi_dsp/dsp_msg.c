@@ -714,6 +714,11 @@ static int usbaudio_cmd(uintptr_t arg)
 
 static int cmd_switch(const struct soundtrigger_sync_msg *input, int *output)
 {
+#ifndef CONFIG_SOUND_TRIGGER
+	(void)input;
+	(void)output;
+	return ERROR;
+#else
 	switch (input->msg_type) {
 	case WAKEUP_CHN_MSG_START:
 		*output = start_recognition_msg(input->msg_type, input->module_id, false);
@@ -743,6 +748,7 @@ static int cmd_switch(const struct soundtrigger_sync_msg *input, int *output)
 	}
 
 	return OK;
+#endif
 }
 
 static int soundtrigger_cmd(uintptr_t arg)

@@ -48,8 +48,8 @@
 #include <linux/hisi/hi64xx/hi64xx_utils.h>
 #include <linux/hisi/hi64xx_hifi_misc.h>
 #include <dsm_audio/dsm_audio.h>
-#include <rdr_hisi_audio_codec.h>
-#include <rdr_hisi_audio_adapter.h>
+#include <rdr_audio_codec.h>
+#include <rdr_audio_adapter.h>
 #include <hi64xx_algo_interface.h>
 #include <hi64xx_hifi_interface.h>
 #include "hi64xx_hifi_debug.h"
@@ -784,10 +784,9 @@ static void hi64xx_watchdog_process(void)
 	if (HI64XX_CODEC_TYPE_6402 != dsp_priv->dsp_config.codec_type)
 		hi64xx_hifi_om_hook_stop();
 
-	/* stop soundtrigger asp dma */
-	hi64xx_soundtrigger_dma_close();
+	/* stop soundtrigger asp dma (4.14 soundtrigger not enabled) */
 
-	rdr_codec_hifi_watchdog_process();
+	rdr_codec_dsp_watchdog_process();
 }
 
 static int hi64xx_check_sync_write_status(void)
@@ -2739,7 +2738,6 @@ static void hi64xx_hifi_dump_no_path(void)
 	up(&dsp_priv->hi64xx_dump_sema);
 }
 
-extern int rdr_audio_write_file(char *name, const char *data, u32 size);
 
 static void hi64xx_parser_codec_reg(char* codec_reg_addr, char* dump_reg_addr, const size_t dump_reg_size)
 {
@@ -2852,8 +2850,8 @@ static int hi64xx_save_reg_file(char *path)
 }
 
 struct parse_log parse_codec_log[] = {
-	{0, RDR_CODECDSP_STACK_TO_MEM_SIZE, PARSER_CODEC_TRACE_SIZE, parse_hifi_trace},
-	{RDR_CODECDSP_STACK_TO_MEM_SIZE, RDR_CODECDSP_CPUVIEW_TO_MEM_SIZE, PARSER_CODEC_CPUVIEW_LOG_SIZE, parse_hifi_cpuview}
+	{0, RDR_CODECDSP_STACK_TO_MEM_SIZE, PARSER_CODEC_TRACE_SIZE, parse_dsp_trace},
+	{RDR_CODECDSP_STACK_TO_MEM_SIZE, RDR_CODECDSP_CPUVIEW_TO_MEM_SIZE, PARSER_CODEC_CPUVIEW_LOG_SIZE, parse_dsp_cpuview}
 };
 
 static int hi64xx_parse_ocram_log(char *path, char* buf)

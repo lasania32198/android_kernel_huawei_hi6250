@@ -49,6 +49,7 @@ static irqreturn_t hi64xx_sound_trigger_handler(int irq, void *data)
 	pr_info("%s,soundtrigger_event = %d, fast_mode_enable = %d\n",
 		__FUNCTION__, soundtrigger_event, vad_data->fast_mode_enable);
 
+#ifdef CONFIG_SOUND_TRIGGER
 	if (0 == vad_data->fast_mode_enable) {
 		hw_soundtrigger_event_input(soundtrigger_event);
 		pr_info("soundtrigger input[%d].\n",soundtrigger_event);
@@ -56,6 +57,9 @@ static irqreturn_t hi64xx_sound_trigger_handler(int irq, void *data)
 		hw_soundtrigger_event_uevent(soundtrigger_event);
 		pr_info("soundtrigger uevent[%d].\n",soundtrigger_event);
 	}
+#else
+	(void)soundtrigger_event;
+#endif
 
 	return IRQ_HANDLED;
 }

@@ -520,5 +520,7 @@ obj-$(CONFIG_SND_SOC_AU_PA) += hisi/au_pa/
 
 obj-y += hisi/adapter/asoc_adapter.o
 obj-$(CONFIG_SND_SOC_HICODEC_DEBUG) += hisi/hicodec_debug.o
+snd-soc-hi6402-objs := hisi/hi6402.o
+obj-$(CONFIG_SND_SOC_HI6402) += snd-soc-hi6402.o
 obj-$(CONFIG_SND_SOC_ASP_CODEC) += hisi/asp_codec/
 obj-$(CONFIG_SND_SOC) += hisi/da_separate/

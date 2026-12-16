@@ -35,7 +35,7 @@
 #include "hi64xx_hifi_om.h"
 #include "hi64xx_hifi_debug.h"
 #include "slimbus.h"
-#include "hifi_lpp.h"
+#include "dsp_lpp.h"
 #include "hi64xx_hifi_misc.h"
 #include "hi64xx_hifi_anc_beta.h"
 
@@ -187,7 +187,7 @@ struct hi64xx_om_priv {
 	bool should_deactive_slimbus;
 	unsigned short open_file_failed_cnt;
 	unsigned int slimbus_track_type;
-	slimbus_device_type_t slimbus_device_type;
+	enum slimbus_device slimbus_device_type;
 };
 
 
@@ -805,7 +805,7 @@ free_list_node:
 
 static void _hook_should_stop(void)
 {
-	slimbus_framer_type_t framer;
+	enum slimbus_framer framer;
 
 	framer = slimbus_debug_get_framer();
 
@@ -1056,7 +1056,7 @@ void hi64xx_hifi_om_hook_stop(void)
 	}
 
 	if (priv->should_deactive_slimbus) {
-		ret = slimbus_track_deactivate(priv->slimbus_device_type, priv->slimbus_track_type, NULL);
+		ret = slimbus_deactivate_track(priv->slimbus_device_type, priv->slimbus_track_type, NULL);
 	}
 
 	if (ret)

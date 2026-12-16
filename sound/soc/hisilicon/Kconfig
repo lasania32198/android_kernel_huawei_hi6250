@@ -6,6 +6,11 @@ config SND_I2S_HI6210_I2S
 
 menu "SoC Audio support for CODEC"
 
+config SND_HI6250_HI6402
+	tristate "Hi6250-Hi6402 sound support"
+	help
+	  Say y to enable sound support for Hi6250-Hi6402
+
 config SND_DA_SEPARATE_MACHINE
 	tristate "da separate machine sound support"
 	help

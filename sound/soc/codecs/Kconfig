@@ -1180,6 +1180,10 @@ config SND_SOC_TPA6130A2
 	tristate "Texas Instruments TPA6130A2 headphone amplifier"
 	depends on I2C
 
+config SND_SOC_HI6402
+	tristate "Support Sound SoC Hi6402 Codec"
+	depends on HI6402_CODEC
+
 config SND_SOC_DA_COMBINE_V3
 	tristate "Support Sound SoC DA combine v3 Codec"
 	depends on DA_COMBINE_V3_CODEC

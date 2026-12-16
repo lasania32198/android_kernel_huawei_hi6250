@@ -37,3 +37,5 @@ obj-$(CONFIG_SND_AUTO_TEST) += auto_test/
 obj-$(CONFIG_SND_SOC_PCM_CODECS) += pcm_codec/
 obj-y += snd-soc-asp-cfg.o
 obj-$(CONFIG_SND_I2S_HI6210_I2S) += hi6210-i2s.o
+snd-soc-hi6250-hi6402-objs += hi6250_hi6402.o
+obj-$(CONFIG_SND_HI6250_HI6402) += snd-soc-hi6250-hi6402.o

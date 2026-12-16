@@ -5,6 +5,7 @@ ccflags-y += -Idrivers/devkit/audiokit/
 EXTRA_CFLAGS += -Idrivers/hisi/slimbus/
 EXTRA_CFLAGS += -Idrivers/hisi/hifi_dsp/
 EXTRA_CFLAGS += -Iinclude/linux/hisi/
+EXTRA_CFLAGS += -Idrivers/hisi/mntn/blackbox/platform_audio/
 EXTRA_CFLAGS += -Idrivers/hisi/mntn/blackbox/platform_hifi/
 EXTRA_CFLAGS += -Idrivers/hisi/soundtrigger/
 EXTRA_CFLAGS += -Isound/soc/codecs/hisi/hi6xxx_fpga_test/

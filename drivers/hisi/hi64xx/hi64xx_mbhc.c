@@ -238,7 +238,7 @@ static inline bool check_headset_pluged_in(struct hi64xx_mbhc_priv *priv)
 
 	if(check_usb_analog_hs_support()) {
 		ret = usb_analog_hs_check_headset_pluged_in();
-		if(ret == USB_ANA_HS_PLUG_IN) {
+		if(ret == ANA_HS_PLUG_IN) {
 			pr_info("usb ananlog hs is PLUG_IN\n");
 			return true;
 		} else {
@@ -311,24 +311,24 @@ void hi64xx_hstype_identify(struct hi64xx_mbhc_priv *priv,
 		/* 3-pole headphone */
 		pr_info("%s : 3 pole is pluged in\n", __FUNCTION__);
 		priv->hs_status = HISI_JACK_HEADPHONE;
-		*anc_type = ANC_HS_NORMAL_3POLE;
+		*anc_type = ANA_HS_NORMAL_3POLE;
 	} else if (priv->mbhc_config.hs_4_pole_min_voltage <= voltage_value &&
 			priv->mbhc_config.hs_4_pole_max_voltage >= voltage_value) {
 		/* 4-pole headset */
 		pr_info("%s : 4 pole is pluged in\n", __FUNCTION__);
 		priv->hs_status = HISI_JACK_HEADSET;
-		*anc_type = ANC_HS_NORMAL_4POLE;
+		*anc_type = ANA_HS_NORMAL_4POLE;
 	} else if (priv->mbhc_config.hs_detect_extern_cable &&
 			(priv->mbhc_config.hs_extern_cable_min_voltage <= voltage_value &&
 			priv->mbhc_config.hs_extern_cable_max_voltage >= voltage_value)) {
 		pr_info("%s : set as extern_cable\n", __FUNCTION__);
 		priv->hs_status = HISI_JACK_EXTERN_CABLE;
-		*anc_type = ANC_HS_REVERT_4POLE;
+		*anc_type = ANA_HS_REVERT_4POLE;
 	} else {
 		/* invert 4-pole headset */
 		pr_info("%s : need further detect, report as 3-pole headphone,adc_v:%d\n", __FUNCTION__, voltage_value);
 		priv->hs_status = HISI_JACK_INVERT;
-		*anc_type = ANC_HS_REVERT_4POLE;
+		*anc_type = ANA_HS_REVERT_4POLE;
 
 	}
 }
@@ -379,7 +379,7 @@ static void hi64xx_hs_res_detect(struct hi64xx_mbhc_priv *priv)
 void hi64xx_plug_in_detect(struct hi64xx_mbhc_priv *priv)
 {
 	unsigned int voltage_value = 0;
-	int anc_type = ANC_HS_REVERT_4POLE;
+	int anc_type = ANA_HS_REVERT_4POLE;
 	struct hs_mbhc_func *mbhc_func = NULL;
 
 	if(check_plug_in_detect_para(priv))
@@ -434,7 +434,7 @@ void hi64xx_plug_in_detect(struct hi64xx_mbhc_priv *priv)
 		hi64xx_irq_mask_btn_irqs(&priv->mbhc_pub);
 		//before change the mic/gnd, power down the MICBIAS, to avoid pop sound in hs.
 		hi64xx_micbias_enable_for_usb_ana_hs(priv, false);
-		usb_ana_hs_mic_swtich_change_state();
+		usb_ana_hs_mic_switch_change_state();
 		//after change the mic/gnd, power on the MICBIAS, to identify the hs type.
 		hi64xx_micbias_enable_for_usb_ana_hs(priv, true);
 		msleep(HI64xx_POWERON_MICBIAS_SLEEP_30_MS);
@@ -550,7 +550,7 @@ void hi64xx_btn_down(struct hi64xx_mbhc_priv *priv)
 			pr_info("%s(%u) : hs pluged out \n", __FUNCTION__, __LINE__);
 			goto end;
 		}
-		startup_FSM(REC_JUDGE, voltage_value, &(priv->btn_report));
+		startup_fsm(REC_JUDGE, voltage_value, &(priv->btn_report));
 VOICE_ASSISTANT_KEY:
 
 		/*btn_report key event*/
@@ -894,7 +894,7 @@ static struct anc_hs_dev anc_dev = {
 	},
 };
 
-static struct usb_analog_hs_dev usb_analog_dev = {
+static struct ana_hs_codec_dev usb_analog_dev = {
 	.name = "usb_analog_hs",
 	.ops = {
 		.check_headset_in = hi64xx_check_headset_in,
@@ -1100,7 +1100,7 @@ static void hi64xx_mbhc_first_detect(struct hi64xx_mbhc_priv *priv)
 {
 	if (check_headset_pluged_in(priv)) {
 		if(check_usb_analog_hs_support()) {
-			usb_analog_hs_plug_in_out_handle(USB_ANA_HS_PLUG_IN);
+			usb_analog_hs_plug_in_out_handle(ANA_HS_PLUG_IN);
 		} else {
 			hi64xx_plug_in_detect(priv);
 		}

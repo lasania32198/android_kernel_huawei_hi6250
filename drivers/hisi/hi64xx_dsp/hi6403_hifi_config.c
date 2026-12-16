@@ -545,7 +545,7 @@ int hi6403_hifi_config_init(struct snd_soc_codec *codec,
 
 	ret = hi64xx_hifi_misc_init(codec, resmgr, irqmgr, &dsp_config);
 
-	ret += hi64xx_soundtrigger_init(CODEC_HI6403);
+	/* 4.14 soundtrigger has no hi6402/6403 init; soundtrigger is disabled. */
 
 	ret += hi64xx_hifi_img_dl_init(irqmgr, &dl_config);
 
