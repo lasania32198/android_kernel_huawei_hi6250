@@ -165,16 +165,18 @@ The config steps pass. `merge_kirin970_defconfig` writes `.config` with
 
 ### Kernel image pack script
 
-- Added `tools/pack_kernelimg.sh`. The offsets and cmdline come from the
-  4.9 tree script `tools/pack_kernerimage_cmd.sh`:
-  - base `0x00400000`
-  - kernel_offset `0x00080000`
-  - ramdisk_offset `0x10000000`
-  - tags_offset `0x07A00000`
-  - os_version `9`, os_patch_level `2019-05-05`
+- Added `tools/pack_kernelimg.sh`. It uses the working Huawei hi6250
+  boot image values:
+  - base `0x00478000`
+  - kernel_offset `0x00008000`
+  - ramdisk_offset `0x0ff88000`
+  - second_offset `0x00e88000`
+  - tags_offset `0x07988000`
+  - header_version `0`
   - same Huawei cmdline (`page_tracker=on`, `printktimer=...`, ...)
 - Checked with a packed image: `kernel_addr = 0x480000`,
-  `ramdisk_addr = 0x10400000`, `tags_addr = 0x07e00000`.
+  `ramdisk_addr = 0x10400000`, `second_addr = 0x1300000`,
+  `tags_addr = 0x07e00000`, `header_version = 0`.
 
 ### Clang
 
@@ -288,8 +290,10 @@ These need 4.9 core changes that are not in the 4.14 base yet:
 - Clang 12.0.5 / LLD 12.0.5, no `KCFLAGS`: `Image.gz` built with 0
   errors (15 MB). `vmlinux` reports clang 12.0.5 / LLD 12.0.5.
 - 8 hi6250 dtbs build with `make dtbs`.
-- `tools/pack_kernelimg.sh` packs `kernel.img` with the Huawei offsets:
-  kernel `0x480000`, ramdisk `0x10400000`, tags `0x07e00000`.
+- `tools/pack_kernelimg.sh` packs `kernel.img` with the Huawei boot
+  offsets: base `0x00478000`, kernel `0x00008000`, ramdisk
+  `0x0ff88000`, second `0x00e88000`, tags `0x07988000`, header
+  version 0.
 - `kernel.img` holds `Image.gz` only. As in the 4.9 phenix config,
   `CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE` is off. The dtbs are built
   separately (config and overlay).

@@ -1,8 +1,7 @@
 #!/bin/bash
 #
 # Pack the hi6250 kernel into kernel.img.
-# The offsets and cmdline come from the 4.9 tree script
-# tools/pack_kernerimage_cmd.sh (Huawei HI6250 values).
+# The offsets and cmdline are the working Huawei hi6250 values.
 #
 # Usage: tools/pack_kernelimg.sh [kernel image] [output file]
 # Default kernel image: arch/arm64/boot/Image.gz
@@ -15,11 +14,11 @@ OUTPUT="${2:-kernel.img}"
 
 python3 tools/mkbootimg \
 	--kernel "$KERNEL_IMAGE" \
-	--base 0x00400000 \
+	--base 0x00478000 \
 	--cmdline "loglevel=4 coherent_pool=512K page_tracker=on slub_min_objects=12 unmovable_isolate1=2:192M,3:224M,4:256M printktimer=0xfff0a000,0x534,0x538 androidboot.selinux=enforcing buildvariant=user" \
-	--tags_offset 0x07A00000 \
-	--kernel_offset 0x00080000 \
-	--ramdisk_offset 0x10000000 \
-	--os_version 9 \
-	--os_patch_level 2019-05-05 \
+	--kernel_offset 0x00008000 \
+	--ramdisk_offset 0x0ff88000 \
+	--second_offset 0x00e88000 \
+	--tags_offset 0x07988000 \
+	--header_version 0 \
 	--output "$OUTPUT"
