@@ -352,5 +352,8 @@ enum {
 #define PART_PREAVS_B                 "preavs_b"
 #define PART_FW_DTB_A                 "fw_dtb_a"
 #define PART_FW_DTB_B                 "fw_dtb_b"
+#define PART_HISITEST0                "hisitest0"
+#define PART_HISITEST1                "hisitest1"
+#define PART_HISITEST2                "hisitest2"
 
 #endif

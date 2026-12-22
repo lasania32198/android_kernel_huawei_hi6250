@@ -233,6 +233,13 @@ config PARTITION_TABLE
 	bool "hisi partition"
 	default n
 
+config HISI_PARTITION_HI6250
+	bool "hi6250 partition"
+	depends on PARTITION_TABLE
+	default n
+	help
+	  config partition for hi6250 (Kirin 659) platform
+
 config HISI_PARTITION_KIRIN970
 	bool "kirin970 partition"
 	depends on PARTITION_TABLE

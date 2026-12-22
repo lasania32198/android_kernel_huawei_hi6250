@@ -17,6 +17,8 @@
 #endif
 #elif defined(CONFIG_HISI_PARTITION_LIBRA_CW)
 #include "libra_cw_partition.h"
+#elif defined(CONFIG_HISI_PARTITION_HI6250)
+#include "hi6250_partition.h"
 #elif defined(CONFIG_HISI_PARTITION_KIRIN970)
 #include "aries_partition.h"
 #elif defined(CONFIG_HISI_PARTITION_CANCER)

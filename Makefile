@@ -2,7 +2,7 @@
 export TARGET_ARM_TYPE := arm64
 export CFG_PLATFORM := kirin970
 export OBB_PRODUCT_NAME := kirin970
-export TARGET_BOARD_PLATFORM := kirin970
+export TARGET_BOARD_PLATFORM := hi6250
 export TARGET_BUILD_VARIANT := user
 VERSION = 4
 PATCHLEVEL = 14

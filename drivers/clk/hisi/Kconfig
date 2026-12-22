@@ -40,3 +40,11 @@ config HISI_CLK_WAIT_DONE
 	depends on HISI_CLK
 	bool "HiSilicon clk wait div done"
 	default n
+
+config HISI_HI6250_CLK
+	bool "hi6250 (Kirin 659) clock spec"
+	depends on HISI_CLK
+	default n
+	help
+	  Use the hi3xxx style clock driver for the hi6250 platform instead of
+	  the Kirin common clock driver.

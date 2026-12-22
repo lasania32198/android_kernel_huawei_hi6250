@@ -43,8 +43,25 @@ jobs:
         # build_hi6250.sh builds hi6250_defconfig + Image.gz with clang and
         # calls tools/pack_kernelimg.sh, which holds the working Huawei boot
         # image offsets. Neither script is changed by this workflow.
-        set -o pipefail
-        bash build_hi6250.sh 2>&1 | tee build.log
+        # MAKEFLAGS=-k keeps going after an error so one run lists all of them.
+        set +e
+        MAKEFLAGS=-k bash build_hi6250.sh 2>&1 | tee build.log
+        echo "BUILD_RC=${PIPESTATUS[0]}" >> "$GITHUB_ENV"
+        exit 0
+
+    - name: Error summary
+      if: always()
+      run: |
+        {
+          echo "### Build result: rc=${BUILD_RC:-unknown}"
+          echo "Errors by file:"
+          echo '```'
+          grep -E ' error: |fatal error|undefined (reference|symbol)|\*\*\* \[' build.log | sed -E 's#^/home/runner/work/[^/]+/[^/]+/##' | sort | uniq -c | sort -rn | head -80
+          echo '```'
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+
+    - name: Fail if the build failed
+      run: test "${BUILD_RC}" = "0"
 
     - name: Check boot image header
       run: |
