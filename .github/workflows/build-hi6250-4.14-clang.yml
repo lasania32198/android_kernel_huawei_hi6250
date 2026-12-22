@@ -1,0 +1,92 @@
+name: Build hi6250 4.14 kernel (clang)
+
+# Runs on every push to the 4.14 port branch and can also be started by hand.
+on:
+  push:
+    branches: [hi6250-4.14]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+    - name: Checkout kernel source
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update -y
+        # clang-12 / lld-12 are the closest packaged match to the Android clang
+        # 12.0.5 that built this tree. gcc-aarch64-linux-gnu provides the
+        # CROSS_COMPILE binutils and the gcc toolchain files clang looks for.
+        # pahole (dwarves) is left out on purpose: the tree has no
+        # resolve_btfids, so BTF generation is skipped (see PORT_HI6250_4.14.md).
+        sudo apt-get install -y --no-install-recommends \
+          bc bison flex make python3 python-is-python3 xz-utils \
+          libssl-dev libelf-dev \
+          clang-12 lld-12 llvm-12 \
+          gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+
+    - name: Show toolchain
+      run: |
+        export PATH=/usr/lib/llvm-12/bin:$PATH
+        clang --version
+        ld.lld --version
+        aarch64-linux-gnu-ld --version | head -1
+
+    - name: Build kernel and pack kernel.img
+      run: |
+        export PATH=/usr/lib/llvm-12/bin:$PATH
+        # build_hi6250.sh builds hi6250_defconfig + Image.gz with clang and
+        # calls tools/pack_kernelimg.sh, which holds the working Huawei boot
+        # image offsets. Neither script is changed by this workflow.
+        set -o pipefail
+        bash build_hi6250.sh 2>&1 | tee build.log
+
+    - name: Check boot image header
+      run: |
+        python3 -I - <<'EOF'
+        import struct
+        hdr = open("kernel.img", "rb").read(64)
+        magic, ksize, kaddr, rsize, raddr, ssize, saddr, taddr, page, ver = struct.unpack("<8s9I", hdr[:44])
+        print("magic", magic, "kernel_size", ksize, "page_size", page, "header_version", ver)
+        want = {"kernel_addr": (kaddr, 0x00480000), "ramdisk_addr": (raddr, 0x10400000),
+                "second_addr": (saddr, 0x01300000), "tags_addr": (taddr, 0x07e00000)}
+        bad = False
+        for name, (got, exp) in want.items():
+            ok = got == exp
+            bad |= not ok
+            print(f"{name}: 0x{got:08x} expected 0x{exp:08x} {'OK' if ok else 'MISMATCH'}")
+        if magic != b"ANDROID!" or ver != 0:
+            bad = True
+        raise SystemExit(1 if bad else 0)
+        EOF
+
+    - name: Kernel summary
+      run: |
+        ls -l kernel.img out/arch/arm64/boot/Image.gz
+        grep -E "CONFIG_DEBUG_INFO_BTF|CONFIG_BPF_LSM|CONFIG_HISI_PARTITION|CONFIG_HISI_HI6250_CLK" out/.config || true
+        strings out/vmlinux | grep -m1 "Linux version" || true
+        grep -c "warning:" build.log || true
+        grep -m5 -i "BTF" build.log || true
+
+    - name: Upload kernel
+      uses: actions/upload-artifact@v4
+      with:
+        name: hi6250-4.14-clang-${{ github.run_number }}
+        path: |
+          kernel.img
+          out/arch/arm64/boot/Image.gz
+          out/.config
+        if-no-files-found: error
+
+    - name: Upload build log
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-log-${{ github.run_number }}
+        path: build.log
+        if-no-files-found: ignore
