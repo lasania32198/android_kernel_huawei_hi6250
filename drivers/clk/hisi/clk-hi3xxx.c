@@ -207,6 +207,13 @@ int IS_FPGA(void)
 	return flag_diff_fpga_asic;
 }
 EXPORT_SYMBOL_GPL(IS_FPGA);
+
+/* 4.14 clk core expects is_fpga() */
+int is_fpga(void)
+{
+	return IS_FPGA();
+}
+EXPORT_SYMBOL_GPL(is_fpga);
 #endif
 
 extern int __clk_enable(struct clk *clk);
