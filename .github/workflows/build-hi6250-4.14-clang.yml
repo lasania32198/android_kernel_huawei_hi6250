@@ -39,7 +39,11 @@ jobs:
 
     - name: Build kernel and pack kernel.img
       run: |
-        export PATH=/usr/lib/llvm-12/bin:$PATH
+        # lld wrapper: report ALL undefined symbols, not just the first 20
+        mkdir -p $HOME/ldwrap
+        printf '#!/bin/sh\nexec /usr/lib/llvm-12/bin/ld.lld --error-limit=0 "$@"\n' > $HOME/ldwrap/ld.lld
+        chmod +x $HOME/ldwrap/ld.lld
+        export PATH=$HOME/ldwrap:/usr/lib/llvm-12/bin:$PATH
         # build_hi6250.sh builds hi6250_defconfig + Image.gz with clang and
         # calls tools/pack_kernelimg.sh, which holds the working Huawei boot
         # image offsets. Neither script is changed by this workflow.
