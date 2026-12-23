@@ -1194,8 +1194,11 @@ static int usbaudio_set_interface(int direction, struct snd_usb_audio *chip, str
 	ret = usb_set_interface(chip->dev, fmt->iface, 0);
 	if (ret < 0) {
 		pr_err("%d:%d: usb_set_interface failed (%d)\n", fmt->iface, 0, ret);
-		if (ret == -ETIMEDOUT)
+		if (ret == -ETIMEDOUT) {
+#ifdef CONFIG_USB_PROXY_HCD
 			usb_stop_hifi_usb_reset_power();
+#endif
+		}
 		return ret;
 	}
 
@@ -1203,8 +1206,11 @@ static int usbaudio_set_interface(int direction, struct snd_usb_audio *chip, str
 		ret = usb_set_interface(chip->dev, fmt->iface, fmt->altsetting);
 		if (ret < 0) {
 			pr_err("%d:%d: usb_set_interface failed (%d)\n", fmt->iface, fmt->altsetting, ret);
-			if (ret == -ETIMEDOUT)
+			if (ret == -ETIMEDOUT) {
+#ifdef CONFIG_USB_PROXY_HCD
 				usb_stop_hifi_usb_reset_power();
+#endif
+			}
 			return ret;
 		}
 
