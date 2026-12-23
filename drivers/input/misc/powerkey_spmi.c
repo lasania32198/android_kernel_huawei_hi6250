@@ -564,7 +564,9 @@ static int powerkey_probe(struct spmi_device *pdev)
 	 * This initialization function is used to identify
 	 * whether the device has only a power key.
 	 */
+#ifdef CONFIG_HISI_BB
 	hisi_pmic_powerkey_only_status_get();
+#endif
 #ifdef CONFIG_HISI_MNTN_GT_WATCH_SUPPORT
 	hisi_pm_get_gt_watch_support_state();
 #endif

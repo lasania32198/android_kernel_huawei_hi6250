@@ -44,8 +44,10 @@ static const struct partition *get_ptable_src(void)
 	dev_type = get_bootdevice_type();
 	if (dev_type == BOOT_DEVICE_EMMC)
 		return partition_table_emmc;
+#ifndef CONFIG_HISI_PARTITION_HI6250
 	else if (dev_type == BOOT_DEVICE_UFS)
 		return partition_table_ufs;
+#endif
 
 	return NULL;
 }
@@ -57,8 +59,10 @@ static u32 get_ptable_size(void)
 	dev_type = get_bootdevice_type();
 	if (dev_type == BOOT_DEVICE_EMMC)
 		return ARRAY_SIZE(partition_table_emmc);
+#ifndef CONFIG_HISI_PARTITION_HI6250
 	else if (dev_type == BOOT_DEVICE_UFS)
 		return ARRAY_SIZE(partition_table_ufs);
+#endif
 
 	return 0;
 }
