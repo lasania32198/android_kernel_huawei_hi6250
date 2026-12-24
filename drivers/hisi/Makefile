@@ -1,3 +1,4 @@
+obj-y += hi6250_boot_stubs.o
 ifeq ($(TARGET_BOARD_PLATFORM), denver)
 ifeq ($(product_type), lite)
 NPU_CUT_MAKEFILE := yes
