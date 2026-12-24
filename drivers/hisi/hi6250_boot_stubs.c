@@ -39,6 +39,16 @@ int bsp_reset_cb_func_register(const char *name, void *func, int user_data, int 
 	return -ENODEV;
 }
 
+/*
+ * bsp_reset.h normally provides a static inline fallback for this one
+ * when CONFIG_BALONG_MODEM_RESET is off, but at least one translation
+ * unit (dump_modem_rdr.c) still links to it as an external symbol.
+ */
+unsigned int bsp_reset_is_successful(unsigned int timeout_ms)
+{
+	return 1;
+}
+
 /* Camera PMIC (drivers/media/huawei/camera, camera not ported) */
 struct hisi_pmic_ctrl_t *hisi_get_pmic_ctrl(void)
 {
