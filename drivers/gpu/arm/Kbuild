@@ -12,6 +12,9 @@
 #
 #
 
+#obj-$(CONFIG_MALI_T830) += r20p0-01rel0/
+obj-$(CONFIG_MALI_T830) += r28p0-01rel0/
+
 #obj-$(CONFIG_MALI_HEIMDALL) += bifrost-r2p0-03rel0/
 #obj-$(CONFIG_MALI_HEIMDALL) += bifrost-r4p0-01rel0/
 #obj-$(CONFIG_MALI_HEIMDALL) += bifrost-r6p0-cet/
