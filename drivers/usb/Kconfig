@@ -128,6 +128,8 @@ source "drivers/usb/hisi-usb-vbus/Kconfig"
 
 source "drivers/usb/hisi-usb/Kconfig"
 
+source "drivers/usb/susb/Kconfig"
+
 source "drivers/usb/hiusbc/Kconfig"
 
 source "drivers/usb/chipidea/Kconfig"
