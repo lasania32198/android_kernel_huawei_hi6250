@@ -15,7 +15,7 @@ obj-$(CONFIG_LCDKIT_DRIVER)	+= lcdkit_backlight_ic_common.o
 ifdef CONFIG_HUAWEI_DEVKIT_HISI
 obj-$(CONFIG_LCDKIT_DRIVER) += hisi/
 EXTRA_CFLAGS += -Idrivers/devkit/lcdkit/lcdkit1.0/core/common/hisi
-EXTRA_CFLAGS += -Idrivers/video/fbdev/hisi/dss
+EXTRA_CFLAGS += -Idrivers/video/fbdev/hisi/dss6250
 EXTRA_CFLAGS += -Idrivers/staging/android
 $(info find lcdkit hisi folder, include it now!)
 endif

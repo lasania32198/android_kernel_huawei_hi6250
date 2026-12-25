@@ -26,6 +26,17 @@ config HISI_FB_FAKE
 	help
 	  This framebuffer driver supports HISI FB Fake.
 
+config HISI_FB_6250
+	tristate "HISI FB 6250 Framebuffer support"
+	depends on FB
+	select FB_CFB_FILLRECT
+	select FB_SYS_FOPS
+	select FB_CFB_COPYAREA
+	select FB_CFB_IMAGEBLIT
+	select REGMAP
+	help
+	  This framebuffer driver supports HISI6250 FB.
+
 config HISI_FB_970
 	tristate "HISI FB 970 Framebuffer support"
 	depends on FB
