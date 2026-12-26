@@ -13,6 +13,8 @@
  */
 #include <linux/types.h>
 #include <linux/err.h>
+#include <linux/notifier.h>
+#include <linux/device.h>
 
 struct hisi_pmic_ctrl_t;
 struct dsm_client;
@@ -85,6 +87,65 @@ unsigned int charge_get_charger_type(void)
 }
 
 bool get_sysfs_wdt_disable_flag(void)
+{
+	return false;
+}
+
+/*
+ * Display-adjacent cross-subsystem hooks surfaced by the dss6250/lcdkit
+ * display port. All are optional runtime features (fastboot-handoff
+ * charger notification, LCD bias-voltage selection defaults, a couple
+ * of vendor sysfs debug nodes, and touch-proximity gating for
+ * display-off), not required for SurfaceFlinger/HWC to come up:
+ *
+ * - scharger_register_notifier: real provider is in the SCHARGER
+ *   charger stack, which is off (CONFIG_SCHARGER is unset).
+ * - is_normal_lcd/get_vsp_voltage/get_vsn_voltage: real providers
+ *   live in drivers/huawei_platform/lcd/hw_lcd_panel.c, which is
+ *   never wired into the Kbuild tree from drivers/huawei_platform/
+ *   Makefile on either the 4.9 or 4.14 branch (CONFIG_HUAWEI_LCD_PANEL
+ *   gates the file's own obj-y, but nothing adds "lcd/" to the parent
+ *   Makefile's subdirs, so the directory is orphaned on both
+ *   branches). Return safe defaults (treat as a normal panel, default
+ *   bias rail selection).
+ * - effect_bl_store/lcd_panel_sncode_show: vendor debug sysfs node
+ *   backends with no other provider in this minimum-boot config.
+ * - tp_get_prox_status: real provider is in the HUAWEI_TS_KIT touch
+ *   framework, which is off (we use the simpler HUAWEI_TS/SYNAPTICS_TS
+ *   driver instead).
+ */
+int scharger_register_notifier(struct notifier_block *nb)
+{
+	return -ENODEV;
+}
+
+int is_normal_lcd(void)
+{
+	return 1;
+}
+
+int get_vsp_voltage(void)
+{
+	return 0;
+}
+
+int get_vsn_voltage(void)
+{
+	return 0;
+}
+
+ssize_t effect_bl_store(struct device *dev, struct device_attribute *attr,
+			 const char *buf, size_t count)
+{
+	return count;
+}
+
+ssize_t lcd_panel_sncode_show(struct device *dev, char *buf)
+{
+	return 0;
+}
+
+bool tp_get_prox_status(void)
 {
 	return false;
 }
