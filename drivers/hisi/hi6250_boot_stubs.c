@@ -75,12 +75,8 @@ int get_efuse_chipid_value(unsigned char *buf, unsigned int size, unsigned int t
 	return 0;
 }
 
-/* Display ESD recovery hook (drivers/video/fbdev/hisi/dss not ported;
- * called from the touch-panel adapter glue when a reset occurs). */
-int hisifb_esd_recover_disable(int value)
-{
-	return 0;
-}
+/* hisifb_esd_recover_disable is now provided by the real display
+ * driver (drivers/video/fbdev/hisi/dss6250/hisi_fb.c). */
 
 /* Charger stack (not ported) */
 unsigned int charge_get_charger_type(void)
