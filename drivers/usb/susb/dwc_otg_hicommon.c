@@ -13,6 +13,7 @@
 #include <linux/clk.h>
 #include <linux/of_gpio.h>
 #include <linux/of_device.h>
+#include <linux/extcon.h>
 
 #include <linux/hisi/usb/hisi_usb.h>
 #include <linux/pm_runtime.h>
@@ -34,6 +35,48 @@ atomic_t is_event_work_ready = ATOMIC_INIT(0);
 atomic_t is_power_on = ATOMIC_INIT(0);
 
 struct otg_dev *otg_dev_p;
+
+/*
+ * Standard Linux extcon mirror of the hisi OTG/charger state machine.
+ *
+ * This whole driver only ever talks to Android through the legacy
+ * android_usb configfs sysfs class and Huawei's own vendor charger/PD
+ * stack. Modern AOSP userspace (and any GSI, which doesn't carry
+ * Huawei's vendor USB daemon) detects cable connect/disconnect and
+ * host/device role purely via extcon (see ExtconUEventObserver /
+ * UsbDeviceManager), so without this no Android build using the
+ * generic framework path ever sees the cable at all, even though the
+ * kernel-level gadget/host switching above already works correctly.
+ */
+static const unsigned int hisi_usb_extcon_cables[] = {
+	EXTCON_USB,
+	EXTCON_USB_HOST,
+	EXTCON_NONE,
+};
+static struct extcon_dev *hisi_usb_extcon;
+
+static void hisi_usb_extcon_report(enum otg_dev_event_type event)
+{
+	if (!hisi_usb_extcon)
+		return;
+
+	switch (event) {
+	case CHARGER_CONNECT_EVENT:
+		extcon_set_state_sync(hisi_usb_extcon, EXTCON_USB, true);
+		break;
+	case CHARGER_DISCONNECT_EVENT:
+		extcon_set_state_sync(hisi_usb_extcon, EXTCON_USB, false);
+		break;
+	case ID_FALL_EVENT:
+		extcon_set_state_sync(hisi_usb_extcon, EXTCON_USB_HOST, true);
+		break;
+	case ID_RISE_EVENT:
+		extcon_set_state_sync(hisi_usb_extcon, EXTCON_USB_HOST, false);
+		break;
+	default:
+		break;
+	}
+}
 
 #define ENABLE_USB_OTG_TEST 1
 #if ENABLE_USB_OTG_TEST
@@ -1460,6 +1503,7 @@ static void handle_event(struct otg_dev *p, enum otg_dev_event_type event)
 	int ret = 0;
 
 	usb_err("[handle_event_type]: %s\n", event_type_string(event));
+	hisi_usb_extcon_report(event);
 	switch (event) {
 	case CHARGER_CONNECT_EVENT:
 		if (OTG_DEV_DEVICE == p->status) {
@@ -1804,6 +1848,18 @@ int dwc_otg_hicommon_probe(struct otg_dev *dev_p)
 	usb_dbg("[%s]+\n", __func__);
 
 	platform_set_drvdata(pdev, dev_p);
+
+	hisi_usb_extcon = devm_extcon_dev_allocate(&pdev->dev, hisi_usb_extcon_cables);
+	if (IS_ERR(hisi_usb_extcon)) {
+		usb_err("failed to allocate usb extcon device\n");
+		hisi_usb_extcon = NULL;
+	} else {
+		ret = devm_extcon_dev_register(&pdev->dev, hisi_usb_extcon);
+		if (ret) {
+			usb_err("failed to register usb extcon device: %d\n", ret);
+			hisi_usb_extcon = NULL;
+		}
+	}
 
 	dev_p->event = NONE_EVENT;
 	dev_p->charger_type = CHARGER_TYPE_NONE;
