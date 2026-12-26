@@ -5682,4 +5682,4 @@ CONFIG_WBT=y
 # Extras
 #
 # CONFIG_FRANDOM is not set
-CONFIG_WIREGUARD=y
+# CONFIG_WIREGUARD is not set

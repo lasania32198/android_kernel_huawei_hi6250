@@ -1,28 +1,15 @@
 #!/bin/bash
-set -e
-USER_AGENT="WireGuard-AndroidROMBuild/0.3 ($(uname -a))"
-
-exec 9>.wireguard-fetch-lock
-flock -n 9 || exit 0
-
-[[ $(( $(date +%s) - $(stat -c %Y "net/wireguard/.check" 2>/dev/null || echo 0) )) -gt 86400 ]] || exit 0
-
-while read -r distro package version _; do
-	if [[ $distro == upstream && $package == linuxcompat ]]; then
-		VERSION="$version"
-		break
-	fi
-done < <(curl -A "$USER_AGENT" -LSs --connect-timeout 30 https://build.wireguard.com/distros.txt)
-
-[[ -n $VERSION ]]
-
-if [[ -f net/wireguard/version.h && $(< net/wireguard/version.h) == *$VERSION* ]]; then
-	touch net/wireguard/.check
-	exit 0
-fi
-
-rm -rf net/wireguard
-mkdir -p net/wireguard
-curl -A "$USER_AGENT" -LsS --connect-timeout 30 "https://git.zx2c4.com/wireguard-linux-compat/snapshot/wireguard-linux-compat-$VERSION.tar.xz" | tar -C "net/wireguard" -xJf - --strip-components=2 "wireguard-linux-compat-$VERSION/src"
-sed -i 's/tristate/bool/;s/default m/default y/;' net/wireguard/Kconfig
-touch net/wireguard/.check
+# This script originally auto-updated the out-of-tree wireguard-linux-
+# compat module from build.wireguard.com/git.zx2c4.com on every build.
+# That service is unreliable/unreachable from CI now (fetches return
+# non-tarball content and the script used to `rm -rf net/wireguard`
+# before discovering that, deleting the committed stub and permanently
+# breaking `make *_defconfig` with "can't open file net/wireguard/
+# Kconfig" - the kernel doesn't even need network access to build).
+#
+# net/wireguard/ is now a static, committed stub (CONFIG_WIREGUARD is
+# off in-tree; Android doesn't need the kernel module - WireGuard apps
+# implement it in userspace). This script is now a strict no-op kept
+# only so its callers don't need to change; it never touches the
+# network and never deletes anything.
+exit 0
