@@ -1782,8 +1782,6 @@ int dwc_otg_hicommon_probe_stage2(void)
 
 	mutex_lock(&otg_device->lock);
 
-	dwc_otg_pcd_ops.pullup = dwc_otg_hicommon_pullup;
-
 	atomic_set(&is_event_work_ready, 1);
 	usb_dbg("is_event_work_ready: %d\n", atomic_read(&is_event_work_ready));
 
@@ -1962,6 +1960,12 @@ int dwc_otg_hicommon_probe(struct otg_dev *dev_p)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0))
 	of_dma_configure(&lm_dev->dev, pdev->dev.of_node);
 #endif
+
+	/*
+	 * A built-in gadget driver binds while the device registers, and has
+	 * to go through this pullup to be seen as initialized.
+	 */
+	dwc_otg_pcd_ops.pullup = dwc_otg_hicommon_pullup;
 
 	ret = lm_device_register(lm_dev);
 	if (ret) {

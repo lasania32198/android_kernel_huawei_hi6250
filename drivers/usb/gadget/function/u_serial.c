@@ -1262,6 +1262,140 @@ static void gserial_console_exit(void)
 	gs_buf_free(&info->con_buf);
 }
 
+#elif defined(CONFIG_U_SERIAL_KMSG)
+
+#include <linux/kmsg_dump.h>
+#include <linux/hisi/usb/hisi_usb.h>
+
+#define GS_KMSG_BUF_SIZE	2048
+
+/*
+ * Streams the kernel log to the host through port 0. Every connect starts
+ * again from the oldest record, so the host also gets what was logged before
+ * the gadget enumerated.
+ */
+static struct gs_kmsg {
+	struct task_struct	*thread;
+	wait_queue_head_t	wait;
+	struct kmsg_dumper	dumper;
+	char			*buf;
+	struct usb_request	*req;	/* guarded by port_lock */
+	bool			busy;	/* req is queued and owns buf */
+} gs_kmsg = {
+	.wait		= __WAIT_QUEUE_HEAD_INITIALIZER(gs_kmsg.wait),
+	.dumper.active	= true,
+};
+
+static void gs_kmsg_complete(struct usb_ep *ep, struct usb_request *req)
+{
+	/* After an error the endpoint is unusable until the next connect. */
+	if (req->status)
+		return;
+
+	WRITE_ONCE(gs_kmsg.busy, false);
+	wake_up(&gs_kmsg.wait);
+}
+
+static int gs_kmsg_thread(void *data)
+{
+	struct gs_port *port = data;
+	size_t len = 0;
+	int ret;
+
+	for (;;) {
+		wait_event_interruptible(gs_kmsg.wait,
+					 READ_ONCE(gs_kmsg.req) &&
+					 !READ_ONCE(gs_kmsg.busy));
+
+		if (len || kmsg_dump_get_line(&gs_kmsg.dumper, false,
+					      gs_kmsg.buf, GS_KMSG_BUF_SIZE,
+					      &len)) {
+			ret = -ESHUTDOWN;
+			spin_lock_irq(&port->port_lock);
+			if (port->port_usb && gs_kmsg.req) {
+				gs_kmsg.req->length = len;
+				gs_kmsg.busy = true;
+				ret = usb_ep_queue(port->port_usb->in,
+						   gs_kmsg.req, GFP_ATOMIC);
+				if (ret)
+					gs_kmsg.busy = false;
+			}
+			spin_unlock_irq(&port->port_lock);
+
+			if (!ret) {
+				len = 0;
+				continue;
+			}
+		}
+
+		schedule_timeout_interruptible(HZ / 20);
+	}
+
+	return 0;
+}
+
+/* Called with port_lock held. */
+static int gs_console_connect(int port_num)
+{
+	struct usb_request *req;
+
+	if (port_num || !gs_kmsg.thread)
+		return 0;
+
+	req = usb_ep_alloc_request(ports[0].port->port_usb->in, GFP_ATOMIC);
+	if (!req)
+		return -ENOMEM;
+
+	req->buf = gs_kmsg.buf;
+	req->zero = 1;
+	req->complete = gs_kmsg_complete;
+
+	kmsg_dump_rewind(&gs_kmsg.dumper);
+	gs_kmsg.busy = false;
+	WRITE_ONCE(gs_kmsg.req, req);
+	wake_up(&gs_kmsg.wait);
+
+	/* A host enumerated us, so the port does not need another BC1.2 check. */
+	hisi_usb_cancel_bc_again(0);
+	return 0;
+}
+
+/* Called with port_lock held, after the endpoint was disabled. */
+static void gs_console_disconnect(struct usb_ep *ep)
+{
+	struct usb_request *req = gs_kmsg.req;
+
+	if (!req || ports[0].port->port_usb)
+		return;
+
+	WRITE_ONCE(gs_kmsg.req, NULL);
+	usb_ep_free_request(ep, req);
+}
+
+static void gserial_console_init(void)
+{
+	struct task_struct *thread;
+
+	if (gs_kmsg.thread)
+		return;
+
+	gs_kmsg.buf = kmalloc(GS_KMSG_BUF_SIZE, GFP_KERNEL);
+	if (!gs_kmsg.buf)
+		return;
+
+	thread = kthread_run(gs_kmsg_thread, ports[0].port, "gs_kmsg");
+	if (IS_ERR(thread)) {
+		pr_err("%s: cannot create thread\n", __func__);
+		kfree(gs_kmsg.buf);
+		return;
+	}
+	gs_kmsg.thread = thread;
+}
+
+static void gserial_console_exit(void)
+{
+}
+
 #else
 
 static int gs_console_connect(int port_num)
