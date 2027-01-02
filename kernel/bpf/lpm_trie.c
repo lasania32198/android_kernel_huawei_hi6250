@@ -6,14 +6,14 @@
  * Copyright (c) 2016 David Herrmann
  */
 
-#include <linux/init.h>
 #include <linux/bpf.h>
-#include <linux/kernel.h>
+#include <linux/btf.h>
 #include <linux/err.h>
 #include <linux/slab.h>
 #include <linux/spinlock.h>
 #include <linux/vmalloc.h>
 #include <net/ipv6.h>
+#include <uapi/linux/btf.h>
 
 /* Intermediate node */
 #define LPM_TREE_NODE_FLAG_IM BIT(0)
@@ -23,8 +23,8 @@ struct lpm_trie_node;
 struct lpm_trie_node {
 	struct rcu_head rcu;
 	struct lpm_trie_node __rcu	*child[2];
-	u16				prefixlen;
-	u16				flags;
+	u32				prefixlen;
+	u32				flags;
 	u8				data[0];
 };
 
@@ -36,12 +36,6 @@ struct lpm_trie {
 	size_t				data_size;
 	raw_spinlock_t			lock;
 };
-
-/* The verifier assumes that map values are 8-byte aligned */
-static size_t trie_value_off(const struct lpm_trie *trie)
-{
-	return round_up(offsetof(struct lpm_trie_node, data) + trie->data_size, 8);
-}
 
 /* This trie implements a longest prefix match algorithm that can be used to
  * match IP addresses to a stored set of ranges.
@@ -171,7 +165,7 @@ static size_t longest_prefix_match(const struct lpm_trie *trie,
 				   const struct lpm_trie_node *node,
 				   const struct bpf_lpm_trie_key *key)
 {
-	u32 limit = min_t(u32, node->prefixlen, key->prefixlen);
+	u32 limit = min(node->prefixlen, key->prefixlen);
 	u32 prefixlen = 0, i = 0;
 
 	BUILD_BUG_ON(offsetof(struct lpm_trie_node, data) % sizeof(u32));
@@ -236,9 +230,6 @@ static void *trie_lookup_elem(struct bpf_map *map, void *_key)
 	struct lpm_trie_node *node, *found = NULL;
 	struct bpf_lpm_trie_key *key = _key;
 
-	if (key->prefixlen > trie->max_prefixlen)
-		return NULL;
-
 	/* Start walking the trie from the root node ... */
 
 	for (node = rcu_dereference(trie->root); node;) {
@@ -279,7 +270,7 @@ static void *trie_lookup_elem(struct bpf_map *map, void *_key)
 	if (!found)
 		return NULL;
 
-	return (void *)found + trie_value_off(trie);
+	return found->data + trie->data_size;
 }
 
 static struct lpm_trie_node *lpm_trie_node_alloc(const struct lpm_trie *trie,
@@ -289,29 +280,20 @@ static struct lpm_trie_node *lpm_trie_node_alloc(const struct lpm_trie *trie,
 	size_t size = sizeof(struct lpm_trie_node) + trie->data_size;
 
 	if (value)
-		size = trie_value_off(trie) + trie->map.value_size;
+		size += trie->map.value_size;
 
-	node = kmalloc(size, GFP_ATOMIC | __GFP_NOWARN);
+	node = kmalloc_node(size, GFP_ATOMIC | __GFP_NOWARN,
+			    trie->map.numa_node);
 	if (!node)
 		return NULL;
 
 	node->flags = 0;
 
 	if (value)
-		memcpy((void *)node + trie_value_off(trie), value,
+		memcpy(node->data + trie->data_size, value,
 		       trie->map.value_size);
 
 	return node;
-}
-
-static int trie_check_add_elem(struct lpm_trie *trie, u64 flags)
-{
-	if (flags == BPF_EXIST)
-		return -ENOENT;
-	if (trie->n_entries == trie->map.max_entries)
-		return -ENOSPC;
-	trie->n_entries++;
-	return 0;
 }
 
 /* Called from syscall or from eBPF program */
@@ -336,11 +318,19 @@ static int trie_update_elem(struct bpf_map *map,
 	raw_spin_lock_irqsave(&trie->lock, irq_flags);
 
 	/* Allocate and fill a new node */
+
+	if (trie->n_entries == trie->map.max_entries) {
+		ret = -ENOSPC;
+		goto out;
+	}
+
 	new_node = lpm_trie_node_alloc(trie, value);
 	if (!new_node) {
 		ret = -ENOMEM;
 		goto out;
 	}
+
+	trie->n_entries++;
 
 	new_node->prefixlen = key->prefixlen;
 	RCU_INIT_POINTER(new_node->child[0], NULL);
@@ -371,10 +361,10 @@ static int trie_update_elem(struct bpf_map *map,
 	 * simply assign the @new_node to that slot and be done.
 	 */
 	if (!node) {
-		ret = trie_check_add_elem(trie, flags);
-		if (ret)
+		if (flags == BPF_EXIST) {
+			ret = -ENOENT;
 			goto out;
-
+		}
 		rcu_assign_pointer(*slot, new_node);
 		goto out;
 	}
@@ -388,10 +378,10 @@ static int trie_update_elem(struct bpf_map *map,
 				ret = -EEXIST;
 				goto out;
 			}
-		} else {
-			ret = trie_check_add_elem(trie, flags);
-			if (ret)
-				goto out;
+			trie->n_entries--;
+		} else if (flags == BPF_EXIST) {
+			ret = -ENOENT;
+			goto out;
 		}
 
 		new_node->child[0] = node->child[0];
@@ -403,9 +393,10 @@ static int trie_update_elem(struct bpf_map *map,
 		goto out;
 	}
 
-	ret = trie_check_add_elem(trie, flags);
-	if (ret)
+	if (flags == BPF_EXIST) {
+		ret = -ENOENT;
 		goto out;
+	}
 
 	/* If the new node matches the prefix completely, it must be inserted
 	 * as an ancestor. Simply insert it between @node and *@slot.
@@ -419,7 +410,6 @@ static int trie_update_elem(struct bpf_map *map,
 
 	im_node = lpm_trie_node_alloc(trie, NULL);
 	if (!im_node) {
-		trie->n_entries--;
 		ret = -ENOMEM;
 		goto out;
 	}
@@ -442,6 +432,9 @@ static int trie_update_elem(struct bpf_map *map,
 
 out:
 	if (ret) {
+		if (new_node)
+			trie->n_entries--;
+
 		kfree(new_node);
 		kfree(im_node);
 	}
@@ -551,27 +544,30 @@ out:
 #define LPM_DATA_SIZE_MIN	1
 
 #define LPM_VAL_SIZE_MAX	(KMALLOC_MAX_SIZE - LPM_DATA_SIZE_MAX - \
-				 sizeof(struct lpm_trie_node) - 8)
+				 sizeof(struct lpm_trie_node))
 #define LPM_VAL_SIZE_MIN	1
 
 #define LPM_KEY_SIZE(X)		(sizeof(struct bpf_lpm_trie_key) + (X))
 #define LPM_KEY_SIZE_MAX	LPM_KEY_SIZE(LPM_DATA_SIZE_MAX)
 #define LPM_KEY_SIZE_MIN	LPM_KEY_SIZE(LPM_DATA_SIZE_MIN)
 
+#define LPM_CREATE_FLAG_MASK	(BPF_F_NO_PREALLOC | BPF_F_NUMA_NODE |	\
+				 BPF_F_ACCESS_MASK)
+
 static struct bpf_map *trie_alloc(union bpf_attr *attr)
 {
 	struct lpm_trie *trie;
-	u64 cost, cost_per_node, cost_per_intermediate;
+	u64 cost = sizeof(*trie), cost_per_node;
 	int ret;
-
-	BUILD_BUG_ON(LPM_DATA_SIZE_MAX * 8 > U16_MAX);
 
 	if (!capable(CAP_SYS_ADMIN))
 		return ERR_PTR(-EPERM);
 
-	/* This 4.9 implementation supports non-preallocated LPM maps only. */
+	/* check sanity of attributes */
 	if (attr->max_entries == 0 ||
-	    attr->map_flags != BPF_F_NO_PREALLOC ||
+	    !(attr->map_flags & BPF_F_NO_PREALLOC) ||
+	    attr->map_flags & ~LPM_CREATE_FLAG_MASK ||
+	    !bpf_map_flags_access_ok(attr->map_flags) ||
 	    attr->key_size < LPM_KEY_SIZE_MIN ||
 	    attr->key_size > LPM_KEY_SIZE_MAX ||
 	    attr->value_size < LPM_VAL_SIZE_MIN ||
@@ -582,38 +578,23 @@ static struct bpf_map *trie_alloc(union bpf_attr *attr)
 	if (!trie)
 		return ERR_PTR(-ENOMEM);
 
-	trie->map.map_type = attr->map_type;
-	trie->map.key_size = attr->key_size;
-	trie->map.value_size = attr->value_size;
-	trie->map.max_entries = attr->max_entries;
-	trie->map.map_flags = attr->map_flags;
+	/* copy mandatory map attributes */
+	bpf_map_init_from_attr(&trie->map, attr);
 	trie->data_size = attr->key_size -
 			  offsetof(struct bpf_lpm_trie_key, data);
 	trie->max_prefixlen = trie->data_size * 8;
 
-	/*
-	 * Charge enough memlock for value-bearing nodes and the worst-case
-	 * intermediate nodes (at most max_entries - 1).
-	 */
-	cost_per_node = trie_value_off(trie) + attr->value_size;
-	cost_per_intermediate = sizeof(struct lpm_trie_node) +
-				trie->data_size;
-	cost = sizeof(*trie) +
-	       (u64)attr->max_entries * cost_per_node +
-	       (u64)(attr->max_entries - 1) * cost_per_intermediate;
-	if (cost >= U32_MAX - PAGE_SIZE) {
-		ret = -E2BIG;
-		goto out_err;
-	}
+	cost_per_node = sizeof(struct lpm_trie_node) +
+			attr->value_size + trie->data_size;
+	cost += (u64) attr->max_entries * cost_per_node;
 
-	trie->map.pages = (cost + PAGE_SIZE - 1) >> PAGE_SHIFT;
-	ret = bpf_map_precharge_memlock(trie->map.pages);
+	ret = bpf_map_charge_init(&trie->map.memory, cost);
 	if (ret)
 		goto out_err;
 
 	raw_spin_lock_init(&trie->lock);
-	return &trie->map;
 
+	return &trie->map;
 out_err:
 	kfree(trie);
 	return ERR_PTR(ret);
@@ -761,23 +742,22 @@ free_stack:
 	return err;
 }
 
-static struct bpf_map_ops trie_ops = {
+static int trie_check_btf(const struct bpf_map *map,
+			  const struct btf *btf,
+			  const struct btf_type *key_type,
+			  const struct btf_type *value_type)
+{
+	/* Keys must have struct bpf_lpm_trie_key embedded. */
+	return BTF_INFO_KIND(key_type->info) != BTF_KIND_STRUCT ?
+	       -EINVAL : 0;
+}
+
+const struct bpf_map_ops trie_map_ops = {
 	.map_alloc = trie_alloc,
 	.map_free = trie_free,
 	.map_get_next_key = trie_get_next_key,
 	.map_lookup_elem = trie_lookup_elem,
 	.map_update_elem = trie_update_elem,
 	.map_delete_elem = trie_delete_elem,
+	.map_check_btf = trie_check_btf,
 };
-
-static struct bpf_map_type_list trie_type __read_mostly = {
-	.ops = &trie_ops,
-	.type = BPF_MAP_TYPE_LPM_TRIE,
-};
-
-static int __init register_trie_map(void)
-{
-	bpf_register_map_type(&trie_type);
-	return 0;
-}
-late_initcall(register_trie_map);

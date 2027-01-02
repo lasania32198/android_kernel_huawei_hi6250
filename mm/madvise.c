@@ -78,8 +78,8 @@ static long madvise_behavior(struct vm_area_struct *vma,
 		new_flags &= ~VM_DONTCOPY;
 		break;
 	case MADV_WIPEONFORK:
-		/* Only private anonymous mappings can be wiped after fork. */
-		if (vma->vm_file || (vma->vm_flags & VM_SHARED)) {
+		/* MADV_WIPEONFORK is only supported on anonymous memory. */
+		if (vma->vm_file || vma->vm_flags & VM_SHARED) {
 			error = -EINVAL;
 			goto out;
 		}

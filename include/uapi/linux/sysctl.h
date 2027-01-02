@@ -283,6 +283,7 @@ enum
 #ifdef CONFIG_HUAWEI_BASTET
 	NET_CORE_FG_DSCP=31,    /*FG应用对应的dscp 值*/
 #endif
+	NET_CORE_BUDGET_USECS=23,
 };
 
 /* /proc/sys/net/ethernet */
