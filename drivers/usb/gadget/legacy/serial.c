@@ -243,8 +243,47 @@ static struct usb_composite_driver gserial_driver = {
 	.unbind		= gs_unbind,
 };
 
+#ifdef CONFIG_U_SERIAL_KMSG
+
+#include <linux/delay.h>
+#include <linux/kmsg_dump.h>
+#include <linux/kthread.h>
+#include <linux/reboot.h>
+
+#define GS_LOG_TIMEOUT_SECS	180
+
+extern unsigned int get_boot_into_recovery_flag(void);
+
+/*
+ * A boot that hangs leaves nothing in pstore. Store the log the way an oops
+ * does, the only kind ramoops keeps, and restart to where it can be read.
+ */
+static int gs_log_thread(void *unused)
+{
+	ssleep(GS_LOG_TIMEOUT_SECS);
+
+	pr_emerg("g_serial: saving the log and restarting to recovery\n");
+	kmsg_dump(KMSG_DUMP_OOPS);
+	kernel_restart("recovery");
+	return 0;
+}
+
+#endif
+
 static int __init init(void)
 {
+#ifdef CONFIG_U_SERIAL_KMSG
+	struct task_struct *thread;
+
+	/* Recovery needs the controller for adb, to copy the saved log. */
+	if (get_boot_into_recovery_flag())
+		return 0;
+
+	thread = kthread_run(gs_log_thread, NULL, "gs_log");
+	if (IS_ERR(thread))
+		pr_err("g_serial: cannot start the log timer\n");
+#endif
+
 	/* We *could* export two configs; that'd be much cleaner...
 	 * but neither of these product IDs was defined that way.
 	 */
@@ -254,6 +293,15 @@ static int __init init(void)
 		device_desc.bDeviceClass = USB_CLASS_COMM;
 		device_desc.idProduct =
 				cpu_to_le16(GS_CDC_PRODUCT_ID);
+#ifdef CONFIG_U_SERIAL_KMSG
+		/*
+		 * Windows only binds its serial driver to the ACM interfaces
+		 * if the device says it uses an interface association.
+		 */
+		device_desc.bDeviceClass = USB_CLASS_MISC;
+		device_desc.bDeviceSubClass = 2;
+		device_desc.bDeviceProtocol = 1;
+#endif
 	} else if (use_obex) {
 		serial_config_driver.label = "CDC OBEX config";
 		serial_config_driver.bConfigurationValue = 3;
