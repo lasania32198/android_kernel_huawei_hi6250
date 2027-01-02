@@ -14,7 +14,9 @@
 #include <linux/cdev.h>
 #include <linux/device.h>
 #include <linux/fs.h>
+#include <linux/slab.h>
 #include <linux/uaccess.h>
+#include <linux/uio.h>
 #include <linux/vmalloc.h>
 #include "internal.h"
 
@@ -40,10 +42,98 @@ static ssize_t write_pmsg(struct file *file, const char __user *buf,
 	return ret ? ret : count;
 }
 
+#ifdef CONFIG_U_SERIAL_KMSG
+
+/* Android's text logs; the others are binary, or the radio log. */
+#define PMSG_LOG_MAIN	0
+#define PMSG_LOG_SYSTEM	3
+#define PMSG_LOG_CRASH	4
+
+#define PMSG_PRIO_INFO	4
+#define PMSG_PRIO_FATAL	7
+
+/* What liblog puts in front of each message it writes here. */
+struct pmsg_record {
+	u8	magic;
+	__le16	len;
+	__le16	uid;
+	__le16	pid;
+	u8	log_id;
+	__le16	tid;
+	__le32	sec;
+	__le32	nsec;
+	u8	prio;
+	char	text[];		/* tag, NUL, message, NUL */
+} __packed;
+
+/* Larger than the longest record, which is 18 + 4068 bytes. */
+#define PMSG_RECORD_SIZE	4096
+
+/* Copies Android's log to the kernel log, which this build sends over USB. */
+static void pmsg_print(struct iov_iter *from)
+{
+	struct pmsg_record *rec;
+	char *msg, *line;
+	size_t len;
+
+	rec = kmalloc(PMSG_RECORD_SIZE, GFP_KERNEL);
+	if (!rec)
+		return;
+
+	len = copy_from_iter(rec, PMSG_RECORD_SIZE - 1, from);
+	if (len <= sizeof(*rec) || rec->magic != 'l')
+		goto out;
+	((char *)rec)[len] = '\0';
+
+	if (rec->log_id != PMSG_LOG_MAIN && rec->log_id != PMSG_LOG_SYSTEM &&
+	    rec->log_id != PMSG_LOG_CRASH)
+		goto out;
+	if (rec->prio < PMSG_PRIO_INFO || rec->prio > PMSG_PRIO_FATAL)
+		goto out;
+
+	msg = rec->text + strlen(rec->text) + 1;
+	if (msg >= (char *)rec + len)
+		goto out;
+
+	while ((line = strsep(&msg, "\n")))
+		if (*line)
+			printk(KERN_INFO "logcat: %c/%s(%u): %s\n",
+			       "IWEF"[rec->prio - PMSG_PRIO_INFO], rec->text,
+			       le16_to_cpu(rec->pid), line);
+out:
+	kfree(rec);
+}
+
+/* liblog uses writev(), which only arrives here in one piece this way. */
+static ssize_t write_iter_pmsg(struct kiocb *iocb, struct iov_iter *from)
+{
+	struct iov_iter copy = *from;
+	ssize_t written = 0;
+
+	pmsg_print(&copy);
+
+	while (iov_iter_count(from)) {
+		struct iovec iov = iov_iter_iovec(from);
+		ssize_t ret = write_pmsg(iocb->ki_filp, iov.iov_base,
+					 iov.iov_len, &iocb->ki_pos);
+
+		if (ret < 0)
+			return written ? written : ret;
+		written += ret;
+		iov_iter_advance(from, ret);
+	}
+	return written;
+}
+
+#endif
+
 static const struct file_operations pmsg_fops = {
 	.owner		= THIS_MODULE,
 	.llseek		= noop_llseek,
 	.write		= write_pmsg,
+#ifdef CONFIG_U_SERIAL_KMSG
+	.write_iter	= write_iter_pmsg,
+#endif
 };
 
 static struct class *pmsg_class;

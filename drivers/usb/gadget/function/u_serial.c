@@ -1265,20 +1265,28 @@ static void gserial_console_exit(void)
 #elif defined(CONFIG_U_SERIAL_KMSG)
 
 #include <linux/kmsg_dump.h>
+#include <linux/pstore_ram.h>
+#include <linux/vmalloc.h>
 #include <linux/hisi/usb/hisi_usb.h>
 
 #define GS_KMSG_BUF_SIZE	2048
+#define GS_KMSG_PREV_START	"\n===== previous boot =====\n"
+#define GS_KMSG_PREV_END	"\n===== this boot =====\n"
 
 /*
- * Streams the kernel log to the host through port 0. Every connect starts
- * again from the oldest record, so the host also gets what was logged before
- * the gadget enumerated.
+ * Streams the kernel log to the host through port 0, after the console log
+ * that ramoops kept from the previous boot. Every connect starts again from
+ * the beginning, so the host also gets what was logged before the gadget
+ * enumerated.
  */
 static struct gs_kmsg {
 	struct task_struct	*thread;
 	wait_queue_head_t	wait;
 	struct kmsg_dumper	dumper;
 	char			*buf;
+	char			*prev;
+	size_t			prev_len;
+	size_t			prev_pos;	/* guarded by port_lock */
 	struct usb_request	*req;	/* guarded by port_lock */
 	bool			busy;	/* req is queued and owns buf */
 } gs_kmsg = {
@@ -1296,6 +1304,24 @@ static void gs_kmsg_complete(struct usb_ep *ep, struct usb_request *req)
 	wake_up(&gs_kmsg.wait);
 }
 
+static size_t gs_kmsg_next(struct gs_port *port)
+{
+	size_t len;
+
+	spin_lock_irq(&port->port_lock);
+	len = min_t(size_t, gs_kmsg.prev_len - gs_kmsg.prev_pos,
+		    GS_KMSG_BUF_SIZE);
+	memcpy(gs_kmsg.buf, gs_kmsg.prev + gs_kmsg.prev_pos, len);
+	gs_kmsg.prev_pos += len;
+	spin_unlock_irq(&port->port_lock);
+
+	if (!len && !kmsg_dump_get_line(&gs_kmsg.dumper, false, gs_kmsg.buf,
+					GS_KMSG_BUF_SIZE, &len))
+		return 0;
+
+	return len;
+}
+
 static int gs_kmsg_thread(void *data)
 {
 	struct gs_port *port = data;
@@ -1307,9 +1333,10 @@ static int gs_kmsg_thread(void *data)
 					 READ_ONCE(gs_kmsg.req) &&
 					 !READ_ONCE(gs_kmsg.busy));
 
-		if (len || kmsg_dump_get_line(&gs_kmsg.dumper, false,
-					      gs_kmsg.buf, GS_KMSG_BUF_SIZE,
-					      &len)) {
+		if (!len)
+			len = gs_kmsg_next(port);
+
+		if (len) {
 			ret = -ESHUTDOWN;
 			spin_lock_irq(&port->port_lock);
 			if (port->port_usb && gs_kmsg.req) {
@@ -1351,6 +1378,7 @@ static int gs_console_connect(int port_num)
 	req->complete = gs_kmsg_complete;
 
 	kmsg_dump_rewind(&gs_kmsg.dumper);
+	gs_kmsg.prev_pos = 0;
 	gs_kmsg.busy = false;
 	WRITE_ONCE(gs_kmsg.req, req);
 	wake_up(&gs_kmsg.wait);
@@ -1372,12 +1400,38 @@ static void gs_console_disconnect(struct usb_ep *ep)
 	usb_ep_free_request(ep, req);
 }
 
+static void gs_kmsg_copy_prev(void)
+{
+	const size_t start = strlen(GS_KMSG_PREV_START);
+	const size_t end = strlen(GS_KMSG_PREV_END);
+	const char *old;
+	size_t size;
+	char *buf;
+
+	old = ramoops_old_console(&size);
+	if (!old)
+		return;
+
+	buf = vmalloc(start + size + end);
+	if (!buf)
+		return;
+
+	memcpy(buf, GS_KMSG_PREV_START, start);
+	memcpy(buf + start, old, size);
+	memcpy(buf + start + size, GS_KMSG_PREV_END, end);
+
+	gs_kmsg.prev = buf;
+	gs_kmsg.prev_len = start + size + end;
+}
+
 static void gserial_console_init(void)
 {
 	struct task_struct *thread;
 
 	if (gs_kmsg.thread)
 		return;
+
+	gs_kmsg_copy_prev();
 
 	gs_kmsg.buf = kmalloc(GS_KMSG_BUF_SIZE, GFP_KERNEL);
 	if (!gs_kmsg.buf)
