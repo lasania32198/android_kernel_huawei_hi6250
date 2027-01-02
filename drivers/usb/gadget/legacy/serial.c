@@ -260,7 +260,8 @@ extern unsigned int get_boot_into_recovery_flag(void);
  */
 static int gs_log_thread(void *unused)
 {
-	ssleep(GS_LOG_TIMEOUT_SECS);
+	/* Interruptible, or the hung task detector would report this thread. */
+	msleep_interruptible(GS_LOG_TIMEOUT_SECS * MSEC_PER_SEC);
 
 	pr_emerg("g_serial: saving the log and restarting to recovery\n");
 	kmsg_dump(KMSG_DUMP_OOPS);
