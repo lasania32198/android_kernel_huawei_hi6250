@@ -404,6 +404,23 @@ static struct ramoops_context oops_cxt = {
 	},
 };
 
+#ifdef CONFIG_U_SERIAL_KMSG
+/*
+ * The console log the previous boot left behind, or NULL. Only valid until
+ * userspace can unlink the pstore file, so callers copy it during boot.
+ */
+const char *ramoops_old_console(size_t *size)
+{
+	struct persistent_ram_zone *prz = oops_cxt.cprz;
+
+	if (!prz || !persistent_ram_old(prz))
+		return NULL;
+
+	*size = persistent_ram_old_size(prz);
+	return persistent_ram_old(prz);
+}
+#endif
+
 static void ramoops_free_przs(struct ramoops_context *cxt)
 {
 	int i;

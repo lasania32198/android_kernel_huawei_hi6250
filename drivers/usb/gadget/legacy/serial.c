@@ -246,7 +246,6 @@ static struct usb_composite_driver gserial_driver = {
 #ifdef CONFIG_U_SERIAL_KMSG
 
 #include <linux/delay.h>
-#include <linux/kmsg_dump.h>
 #include <linux/kthread.h>
 #include <linux/reboot.h>
 
@@ -255,16 +254,15 @@ static struct usb_composite_driver gserial_driver = {
 extern unsigned int get_boot_into_recovery_flag(void);
 
 /*
- * A boot that hangs leaves nothing in pstore. Store the log the way an oops
- * does, the only kind ramoops keeps, and restart to where it can be read.
+ * Someone watching a boot that hangs cannot always reach the log. Restart to
+ * recovery, where this build sends the log of the previous boot.
  */
 static int gs_log_thread(void *unused)
 {
 	/* Interruptible, or the hung task detector would report this thread. */
 	msleep_interruptible(GS_LOG_TIMEOUT_SECS * MSEC_PER_SEC);
 
-	pr_emerg("g_serial: saving the log and restarting to recovery\n");
-	kmsg_dump(KMSG_DUMP_OOPS);
+	pr_emerg("g_serial: restarting to recovery to send this log\n");
 	kernel_restart("recovery");
 	return 0;
 }
@@ -276,13 +274,11 @@ static int __init init(void)
 #ifdef CONFIG_U_SERIAL_KMSG
 	struct task_struct *thread;
 
-	/* Recovery needs the controller for adb, to copy the saved log. */
-	if (get_boot_into_recovery_flag())
-		return 0;
-
-	thread = kthread_run(gs_log_thread, NULL, "gs_log");
-	if (IS_ERR(thread))
-		pr_err("g_serial: cannot start the log timer\n");
+	if (!get_boot_into_recovery_flag()) {
+		thread = kthread_run(gs_log_thread, NULL, "gs_log");
+		if (IS_ERR(thread))
+			pr_err("g_serial: cannot start the log timer\n");
+	}
 #endif
 
 	/* We *could* export two configs; that'd be much cleaner...
