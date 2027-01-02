@@ -136,12 +136,16 @@ config U_SERIAL_CONSOLE
 
 config U_SERIAL_KMSG
 	bool "Stream the kernel log over the serial gadget"
-	depends on USB_G_SERIAL=y && PSTORE_RAM=y && HISI_CMDLINE_PARSE && !U_SERIAL_CONSOLE
+	depends on USB_G_SERIAL=y && PSTORE_RAM=y && PSTORE_PMSG && HISI_CMDLINE_PARSE && !U_SERIAL_CONSOLE
 	help
 	   Sends the console log ramoops kept from the previous boot, the whole
 	   kernel log, then every new message, to the host through the
 	   built-in serial gadget. It needs no console= argument and no
 	   userspace, so it works when Android does not finish booting.
+
+	   It also copies what Android writes to /dev/pmsg0 into the kernel
+	   log: the main, system and crash logs of a debuggable build, from
+	   priority info up.
 
 	   Three minutes after a normal boot starts, it also restarts to
 	   recovery, whether or not Android is up, and sends the log from there.
